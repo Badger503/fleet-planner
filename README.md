@@ -23,4 +23,4 @@ The model checks vehicle/task compatibility, task progress limits, predecessor o
 The site is represented as a road tree. Work progresses in whole-hour steps at fixed rates; travel time, vehicle failures, and real-world site dynamics are not modeled. A 5,000-hour fuel bound guarantees termination. The scheduler considers up to five compatible unfinished tasks per vehicle, so `Stuck` means this scheduling policy found no task to start, not necessarily that no possible schedule exists. The reported duration is for this configured simulation, not an optimized schedule.
 
 ## AI
-Copilot was used to assist in the writing, debugging, and reviewing the code and this readme for the Autonomous Fleet Planner. The final report was written solely by myself.
+Copilot was used to assist in writing, debugging, and reviewing the code and this readme for the Autonomous Fleet Planner. The final report was written solely by myself.
