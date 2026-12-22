@@ -16,9 +16,23 @@
 // e.g. SmallExcavator(). Add duplicates to increase the fleet; IDs are assigned automatically.
 // Rate = bucket size * cycles per hour * efficiency.
 function Fleet(): seq<Vehicle> {
+  // Scenario 1
   BuildFleet([Standard(Excavator), Standard(Excavator), Standard(Dozer), Standard(WheelLoader),
               Standard(DumpTruck), Standard(DumpTruck), Standard(DumpTruck),
               Standard(SkidSteer), Standard(Compactor)])
+  // Scenario 2
+  //BuildFleet([Standard(Excavator), Standard(Excavator), Standard(Dozer), Standard(WheelLoader),
+  //            Standard(DumpTruck), Standard(DumpTruck), Standard(DumpTruck),
+  //            Standard(SkidSteer), Standard(Compactor)])
+  // Scenario 3
+  //BuildFleet([Standard(Excavator), Standard(Excavator), Standard(Dozer), Standard(WheelLoader),
+  //            Standard(DumpTruck), Standard(DumpTruck), Standard(DumpTruck),
+  //            Standard(SkidSteer), Standard(Compactor)])
+  // Scenario 4
+  //BuildFleet([SmallExcavator(), Standard(Excavator), Standard(Dozer), Standard(WheelLoader),
+  //            Standard(DumpTruck), Standard(DumpTruck), Standard(DumpTruck),
+  //            Standard(SkidSteer), Standard(Compactor)])
+
 }
 
 // Every road is (parent, child). Keep this list consistent with Parent() and Depth() below.
@@ -28,10 +42,12 @@ function SiteRoads() : seq<Road> {
 }
 
 // Shared limit for every road; branch on r here to give individual roads different limits.
-function RoadLimit(r: Road): nat { 3 }
+function RoadLimit(r: Road): nat { 3 } // Scenario 1, 3, 4
+//function RoadLimit(r: Road): nat { 2 } // Scenario 2
 
 // Number of compatible unfinished tasks the scheduler considers; this is not an optimality guarantee.
-const TasksConsidered := 5
+const TasksConsidered := 5 // Scenario 1, 2, 4
+//const TasksConsidered := 40 // Scenario 3
 
 // Edit capacities, zones, and dependencies here. List position becomes task ID; predecessors
 // must refer to earlier IDs. Use Work for on-site tasks and Haul for trips between zones.
