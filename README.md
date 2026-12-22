@@ -4,7 +4,7 @@ This Dafny model simulates a fixed construction project. It assigns compatible v
 
 ## Run and verify
 
-Install Dafny 4.11, 3.10, or a compatible version. From this folder, run:
+Install Dafny 4.11. This model was verified with 4.11; Dafny 3.10 reports executable-code errors. From this folder, run:
 
 ```powershell
 dafny verify .\Fleet_Planner.dfy
