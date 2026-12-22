@@ -13,26 +13,28 @@
 
 // Enter fleet vehicles here!!!
 // Standard(type) is the stock machine. VehicleSpec(type, rate) makes a different size,
-// e.g. SmallExcavator(). Rate = bucket size * cycles per hour * efficiency.
+// e.g. SmallExcavator(). Add duplicates to increase the fleet; IDs are assigned automatically.
+// Rate = bucket size * cycles per hour * efficiency.
 function Fleet(): seq<Vehicle> {
   BuildFleet([Standard(Excavator), Standard(Excavator), Standard(Dozer), Standard(WheelLoader),
               Standard(DumpTruck), Standard(DumpTruck), Standard(DumpTruck),
               Standard(SkidSteer), Standard(Compactor)])
 }
 
-// Every road is (parent, child), matching the tree in Parent() below
+// Every road is (parent, child). Keep this list consistent with Parent() and Depth() below.
 function SiteRoads() : seq<Road> {
   [Road(Gate, ZoneA), Road(ZoneA, ZoneB), Road(ZoneB, ZoneC),
    Road(ZoneA, StockpileA), Road(ZoneB, StockpileB), Road(ZoneC, StockpileC)]
 }
 
-// How many vehicles a road can carry at once (1 = one-lane bridge)
+// Shared limit for every road; branch on r here to give individual roads different limits.
 function RoadLimit(r: Road): nat { 3 }
 
-// How far should the scheduler look ahead for compatible tasks for the vehicle?
+// Number of compatible unfinished tasks the scheduler considers; this is not an optimality guarantee.
 const TasksConsidered := 5
 
-// Enter site tasks here!!! (the number in each comment is the task's id) This is the task tree after preprocessing
+// Edit capacities, zones, and dependencies here. List position becomes task ID; predecessors
+// must refer to earlier IDs. Use Work for on-site tasks and Haul for trips between zones.
 function SiteTasks(): seq<Task> {
   BuildTaskList([ // Work(type, totalCapacity, predecessors, zone)   Haul(type, totalCapacity, predecessors, from, to)
     // Phase 1: clearing
@@ -105,7 +107,7 @@ datatype Vehicle = Vehicle(
 
 datatype VehicleSpec = VehicleSpec(vehicleType: VehicleType, rate: nat)
 
-// Vehicle constants
+// Edit these production assumptions together with task capacities; rates are work units per hour.
 const DumpTruckCapacity: nat := 30  // cubic yards per trip (already inside DumpTruckRate)
 
 // Capacity * CyclesPerHour * Efficiency (80 / 100)
@@ -258,7 +260,7 @@ function BuildTaskList(specs: seq<TaskSpec>): seq<Task> {
 
 predicate IsHaul(t: TaskType) { t in {HaulOffSite, HaulToPile, DeliverMaterials} }
 
-// How many vehicles may work on one task at the same time (tune these)
+// Per-task parallel-worker limits. Change these to allow more or fewer workers on each task type.
 function MaxWorkers(t: TaskType): nat {
   if t == LoadTruck then 1                              // the loader fills one truck at a time
   else if IsHaul(t) then 3                              // several trucks can share a haul
@@ -575,25 +577,13 @@ lemma WorkerSetAssign(jobs: seq<Job>, v: nat, t: nat, u: nat)
   requires v < |jobs| && jobs[v] == Idle
   ensures WorkerSet(jobs[v := On(t)], u) ==
           (if u == t then WorkerSet(jobs, u) + {v} else WorkerSet(jobs, u))
-{
-  var jobs2 := jobs[v := On(t)];
-  var rhs := if u == t then WorkerSet(jobs, u) + {v} else WorkerSet(jobs, u);
-  /* forall x: nat
-    ensures x in WorkerSet(jobs2, u) <==> x in rhs
-  { } */
-}
+{}
 
 lemma GroupSetAssign(jobs: seq<Job>, v: nat, t: nat, group: set<nat>)
   requires v < |jobs| && jobs[v] == Idle
   ensures GroupWorkerSet(jobs[v := On(t)], group) ==
           (if t in group then GroupWorkerSet(jobs, group) + {v} else GroupWorkerSet(jobs, group))
-{
-  var jobs2 := jobs[v := On(t)];
-  var rhs := if t in group then GroupWorkerSet(jobs, group) + {v} else GroupWorkerSet(jobs, group);
-  /* forall x: nat
-    ensures x in GroupWorkerSet(jobs2, group) <==> x in rhs
-  { } */
-}
+{}
 
 // Turning some vehicles idle can only shrink the worker sets
 lemma WorkerSetSubset(a: seq<Job>, b: seq<Job>, u: nat)
@@ -622,13 +612,7 @@ lemma PredsCompleteMonotone(tasks: seq<Task>, d1: seq<nat>, d2: seq<nat>, t: nat
   requires forall i :: 0 <= i < |d1| ==> d1[i] <= d2[i]
   requires PredsComplete(tasks, d1, t)
   ensures PredsComplete(tasks, d2, t)
-{
-  /* forall j | 0 <= j < |tasks[t].predecessors|
-    ensures Complete(tasks, d2, tasks[t].predecessors[j])
-  {
-    assert Complete(tasks, d1, tasks[t].predecessors[j]);
-  } */
-}
+{}
 
 // Dispatch step: handing an idle vehicle a startable task keeps the safe part of the invariant
 lemma AssignKeepsInv(tasks: seq<Task>, fleet: seq<Vehicle>, restr: seq<Restriction>,
@@ -639,15 +623,6 @@ lemma AssignKeepsInv(tasks: seq<Task>, fleet: seq<Vehicle>, restr: seq<Restricti
   ensures ValidSite(tasks, fleet, restr, s.(jobs := s.jobs[v := On(t)]))
 {
   var jobs2 := s.jobs[v := On(t)];
-
-  // Properties 2 and 6: the new assignment is compatible and ready; the others are unchanged
-  /* forall w | 0 <= w < |jobs2| && jobs2[w].On?
-    ensures jobs2[w].task < |tasks|
-    ensures Compatible(fleet[w], tasks[jobs2[w].task])
-    ensures PredsComplete(tasks, s.done, jobs2[w].task)
-  {
-    if w != v { assert jobs2[w] == s.jobs[w]; }
-  } */
 
   // Property 4: the chosen task had room for one more worker
   forall u | 0 <= u < |tasks|
@@ -679,14 +654,6 @@ lemma ReleaseKeepsInv(tasks: seq<Task>, fleet: seq<Vehicle>, restr: seq<Restrict
   ensures ValidState(tasks, fleet, restr, Release(tasks, s))
 {
   var r := Release(tasks, s);
-
-  /* forall w | 0 <= w < |r.jobs| && r.jobs[w].On?
-    ensures r.jobs[w].task < |tasks|
-    ensures Compatible(fleet[w], tasks[r.jobs[w].task])
-    ensures PredsComplete(tasks, r.done, r.jobs[w].task)
-  {
-    assert r.jobs[w] == s.jobs[w];
-  } */
 
   forall u | 0 <= u < |tasks|
     ensures WorkersOn(r.jobs, u) <= MaxWorkers(tasks[u].taskType)
@@ -721,46 +688,12 @@ lemma DispatchKeepsInv(tasks: seq<Task>, fleet: seq<Vehicle>, restr: seq<Restric
 lemma AdvanceKeepsInv(tasks: seq<Task>, fleet: seq<Vehicle>, restr: seq<Restriction>, s: State)
   requires ValidState(tasks, fleet, restr, s)
   ensures ValidState(tasks, fleet, restr, Advance(tasks, fleet, s))
-{
-  var s2 := Advance(tasks, fleet, s);
-
-  // Jobs are unchanged, and predecessors that were finished stay finished
-  /* forall w | 0 <= w < |s2.jobs| && s2.jobs[w].On?
-    ensures PredsComplete(tasks, s2.done, s2.jobs[w].task)
-  {
-    PredsCompleteMonotone(tasks, s.done, s2.done, s2.jobs[w].task);
-  } */
-
-  // Property 6: progress only appears on tasks whose predecessors were finished
-  /* forall t | 0 <= t < |tasks| && s2.done[t] > 0
-    ensures PredsComplete(tasks, s2.done, t)
-  {
-    if s.done[t] > 0 {
-      PredsCompleteMonotone(tasks, s.done, s2.done, t);
-    } else {
-      assert s2.done[t] != s.done[t];
-      var w :| 0 <= w < |s.jobs| && s.jobs[w] == On(t);
-      PredsCompleteMonotone(tasks, s.done, s2.done, t);
-    }
-  } */
-}
+{}
 
 // The starting state satisfies the invariant
 lemma StartInv(tasks: seq<Task>, fleet: seq<Vehicle>, restr: seq<Restriction>)
   ensures ValidState(tasks, fleet, restr, Start(tasks, fleet))
-{
-  var s := Start(tasks, fleet);
-  /* forall u: nat
-    ensures WorkerSet(s.jobs, u) == {}
-  {
-    assert forall x: nat :: x !in WorkerSet(s.jobs, u);
-  } */
-  /* forall group: set<nat>
-    ensures GroupWorkerSet(s.jobs, group) == {}
-  {
-    assert forall x: nat :: x !in GroupWorkerSet(s.jobs, group);
-  } */
-}
+{}
 
 /******************************************************************************************************/
 // SECTION 10: RUNNING THE SIMULATION
@@ -830,6 +763,7 @@ method Main() {
   var fleet := Fleet();
   var restr := SiteRestrictions(tasks);
   StartInv(tasks, fleet, restr);
+  // Keep the fuel bound in both calls consistent; it is the maximum simulated hours.
   RunCorrect(tasks, fleet, restr, 5000);
 
   print "tasks:                  ", |tasks|, "\n";

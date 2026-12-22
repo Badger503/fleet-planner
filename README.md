@@ -13,6 +13,9 @@ dafny run .\Fleet_Planner.dfy
 
 Verification should complete with no errors. For the configured fleet and task list, execution reports **Finished** after 123 simulated hours, with 43 tasks and the invariants holding throughout.
 
+## Test Cases
+In section 1 you can adjust the fleet, road limits, the number of tasks the schedule look ahead when assigning vehicles, and tasks. For this initial protoype of the program I suggest adding or removing vehicles from the fleet and/or changing the road limits to see the different results included in the report.
+
 ## Model and properties
 
 The model checks vehicle/task compatibility, task progress limits, predecessor ordering, per-task worker limits, road concurrency limits, state validity, and active/idle hour accounting. The task list, fleet, work rates, site map, and limits are predefined in the Dafny file.
